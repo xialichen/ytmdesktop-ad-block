@@ -21,6 +21,7 @@
     "lint": "oxlint && oxfmt --check",
     "lint:fix": "oxlint --fix && oxfmt --write",
     "typecheck": "tsc --noEmit",
+    "test:proxy": "tsc --ignoreConfig --module node16 --types node --skipLibCheck --outDir out/proxy-tests scripts/test-playback-proxy.ts && node --test out/proxy-tests/scripts/test-playback-proxy.js",
     "test:startup": "pnpm typecheck && pnpm package && node scripts/test-startup.cjs",
     "test:taskbar": "node scripts/test-taskbar.cjs"
   },

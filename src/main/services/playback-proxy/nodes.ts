@@ -18,6 +18,17 @@ export function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+// Xray removed settings.vnext. Flatten only for launch so the stored outbound
+// and the node ID derived from it stay stable across subscription refreshes.
+export function xrayVlessSettings(settings: XrayOutbound["settings"]): XrayOutbound["settings"] | undefined {
+  if (!("vnext" in settings)) return settings;
+  const { vnext, ...options } = settings;
+  if (!Array.isArray(vnext) || vnext.length !== 1 || !isObject(vnext[0])) return;
+  const { address, port, users } = vnext[0];
+  if (!Array.isArray(users) || users.length !== 1 || !isObject(users[0])) return;
+  return { ...options, ...users[0], address, port };
+}
+
 function makeNode(name: string, source: ProxyNode["source"], outbound: XrayOutbound): ProxyNode {
   return {
     id: createHash("sha256").update(JSON.stringify(outbound)).digest("hex"),
@@ -37,7 +48,7 @@ export function readXrayExport(value: unknown, name: string): ProxyNode | undefi
 
   const { protocol, settings, streamSettings, mux, proxySettings } = proxies[0];
   if (protocol !== "vless" || !isObject(settings) || (isObject(proxySettings) && proxySettings.tag)) return;
-  if (Array.isArray(settings.vnext) && settings.vnext.length !== 1) return;
+  if (!xrayVlessSettings(settings)) return;
   if (isObject(streamSettings) && isObject(streamSettings.sockopt) && streamSettings.sockopt.dialerProxy) return;
 
   return makeNode(name, "file", {

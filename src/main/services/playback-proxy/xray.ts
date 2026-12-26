@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { createConnection, createServer } from "node:net";
 import { dirname } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import type { XrayOutbound } from "./nodes";
+import { xrayVlessSettings, type XrayOutbound } from "./nodes";
 
 const host = "127.0.0.1";
 
@@ -48,6 +48,8 @@ export async function runXray(
   children: Set<ChildProcess>,
   signal: AbortSignal,
 ): Promise<RunningXray> {
+  const settings = xrayVlessSettings(outbound.settings);
+  if (!settings) throw new Error("Expected a single VLESS server and user.");
   const port = await freePort();
   signal.throwIfAborted();
   const child = spawn(executable, ["run", "-config", "stdin:", "-format", "json"], {
@@ -64,7 +66,7 @@ export async function runXray(
   child.stdin.end(JSON.stringify({
     log: { loglevel: "none" },
     inbounds: [{ listen: host, port, protocol: "socks", settings: { auth: "noauth", udp: false } }],
-    outbounds: [outbound],
+    outbounds: [{ ...outbound, settings }],
   }));
 
   try {
